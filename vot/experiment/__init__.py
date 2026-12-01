@@ -14,10 +14,23 @@ from vot.utilities import Progress, to_number, Registry
 from vot.dataset.proxy import IgnoreSpecialObjects
 
 class RealtimeConfig(Attributee):
-    """Config proxy for real-time experiment."""
+    """Configuration for simulated real-time execution.
 
-    grace = Integer(val_min=0, default=0)
-    fps = Float(val_min=0, default=20)
+    ``grace`` is a count of late tracker calls, not a duration. After each
+    initialization, processing-time overruns are ignored for up to this many
+    calls. A late initialization call consumes one unit of grace.
+    """
+
+    grace = Integer(
+        val_min=0,
+        default=0,
+        description="Number of late tracker calls whose processing-time overrun is ignored",
+    )
+    fps = Float(
+        val_min=0,
+        default=20,
+        description="Fallback frame rate used when the sequence does not specify one",
+    )
 
 class NoiseConfig(Attributee):
     """Config proxy for noise modifiers in experiments."""

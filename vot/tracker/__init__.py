@@ -854,11 +854,17 @@ class RealtimeTrackerRuntime(TrackerRuntime):
 
     def __init__(self, runtime: TrackerRuntime, grace: int = 1, interval: float = 0.1):
         """Initializes the realtime tracker runtime with specified tracker runtime,
-        grace period and update interval.
+        grace allowance and update interval.
 
-            runtime (OnlineTrackerRuntime) -- The tracker runtime to wrap.
-            grace (int) -- The grace period in seconds. The tracker will be updated at least once during the grace period. (default: {1})
-            interval (float) -- The update interval in seconds. (default: {0.1})
+        ``grace`` is a number of late tracker calls, not a duration. After each
+        initialization, the wrapper ignores the processing-time overrun of up
+        to ``grace`` calls. The initialization call itself consumes one unit of
+        grace if it exceeds ``interval``.
+
+        :param runtime: The online tracker runtime to wrap.
+        :param grace: Number of late tracker calls whose processing-time overrun
+            is ignored. Defaults to 1 when this wrapper is constructed directly.
+        :param interval: Time between frames in seconds. Defaults to 0.1.
         """
         if not isinstance(runtime, OnlineTrackerRuntime):
             raise ValueError("Runtime does not support online communication")
