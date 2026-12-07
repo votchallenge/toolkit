@@ -630,7 +630,7 @@ class TraxTrackerRuntime(OnlineTrackerRuntime):
 
         :returns: A tuple containing the updated objects and the updated score."""
         try:
-            if not self.multiobject and (new is None or len(new) != 0):
+            if not self.multiobject and new is not None and (not isinstance(new, list) or len(new) != 0):
                 raise TrackerException("Tracker does not support multiple objects, but multiple objects were provided for update", tracker=self._tracker)
             
             return self._process.update(frame, new)

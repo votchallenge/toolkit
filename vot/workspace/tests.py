@@ -1,9 +1,11 @@
 """Tests for workspace related methods and classes."""
 
 import logging
+import os
 import tempfile
 import unittest
 from vot import get_logger
+from vot.dataset.dummy import _generate
 from vot.workspace.storage import Cache, LocalStorage
 
 from vot.workspace import Workspace, NullStorage
@@ -42,8 +44,15 @@ class TestStacks(unittest.TestCase):
         default_config = dict(stack="tests/basic", registry=["./trackers.ini"])
 
         with tempfile.TemporaryDirectory() as testdir:
+            sequences = os.path.join(testdir, "sequences")
+            os.makedirs(sequences)
+            with open(os.path.join(sequences, "list.txt"), "w") as sequence_list:
+                sequence_list.write("dummy\n")
+            _generate(os.path.join(sequences, "dummy"), length=1, size=(128, 128), objects=1)
+
             Workspace.initialize(testdir, default_config, download=True)
-            Workspace.load(testdir)
+            workspace = Workspace.load(testdir)
+            self.assertEqual(len(workspace.dataset), 1)
 
     def test_cache(self):
         """Test if local storage cache works."""
