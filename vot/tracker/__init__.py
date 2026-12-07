@@ -903,21 +903,24 @@ class RealtimeTrackerRuntime(TrackerRuntime):
         
         :returns: Tuple[Objects, float] -- The initial objects and the time it took to initialize the tracker."""
         self._countdown = self._grace
+        self._time = 0
         self._status = None
 
         status, time = self._runtime.initialize(frame, new)
-
-        if time > self._interval:
-            if self._countdown > 0:
-                self._countdown = self._countdown - 1
-                self._time = 0
-            else:
-                self._time = time - self._interval
-                self._status = status
-        else:
-            self._time = 0
+        self._record_timing(status, time)
 
         return status, time
+
+    def _record_timing(self, status: FrameObjects, time: float) -> None:
+        """Account for elapsed processing time and retain any frame delay."""
+        late = self._time + time - self._interval
+
+        if late > 0 and self._countdown > 0:
+            self._countdown -= 1
+            late = 0
+
+        self._time = max(0, late)
+        self._status = status if self._time > 0 else None
 
 
     def update(self, frame: Frame, new: FrameObjects = None) -> Tuple[FrameObjects, float]:
@@ -934,22 +937,12 @@ class RealtimeTrackerRuntime(TrackerRuntime):
 
         assert new is None or len(new) == 0, "Adding new objects is not supported in realtime tracker runtime"
 
-        if self._time > self._interval:
+        if self._time >= self._interval:
             self._time = self._time - self._interval
             return self._status, 0
-        else:
-            self._status = None
-            self._time = 0
 
         status, time = self._runtime.update(frame, None)
-
-        if time > self._interval:
-            if self._countdown > 0:
-                self._countdown = self._countdown - 1
-                self._time = 0
-            else:
-                self._time = time - self._interval
-                self._status = status
+        self._record_timing(status, time)
 
         return status, time
 

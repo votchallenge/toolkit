@@ -9,12 +9,73 @@ from vot.utilities.draw import MatplotlibDrawHandle
 from vot.dataset.dummy import generate_dummy
 from vot.dataset import load_sequence, Frame
 from vot.tracker import ObjectStatus, TrackerRuntime, \
-    TrackerException, ObjectQuery, OnlineTrackerRuntime
+    TrackerException, ObjectQuery, OnlineTrackerRuntime, RealtimeTrackerRuntime
 
 from vot.experiment.helpers import MultiObjectHelper
 from vot.dataset.proxy import ObjectsHideFilterSequence
 from vot import get_logger
 from vot.utilities import normalize_path
+
+
+class TimedOnlineRuntime(OnlineTrackerRuntime):
+    """Small online runtime that returns its input frame after a fixed delay."""
+
+    def __init__(self, update_time: float, initialize_time: float = 0):
+        super().__init__(None)
+        self.update_time = update_time
+        self.initialize_time = initialize_time
+        self.calls = []
+
+    def stop(self):
+        pass
+
+    def restart(self):
+        pass
+
+    def initialize(self, frame, new=None):
+        self.calls.append(frame)
+        return frame, self.initialize_time
+
+    def update(self, frame, new=None):
+        self.calls.append(frame)
+        return frame, self.update_time
+
+
+class TestRealtimeTrackerRuntime(unittest.TestCase):
+    """Tests for real-time frame scheduling and overrun grace."""
+
+    def test_carries_fractional_overruns_between_updates(self):
+        cases = [
+            (0.5, list(range(12))),
+            (1.5, [0, 1, 2, 4, 5, 7, 8, 10, 11]),
+            (1.99, [0, 1, 2, 4, 6, 8, 10]),
+            (2.0, [0, 1, 3, 5, 7, 9, 11]),
+            (3.0, [0, 1, 4, 7, 10]),
+        ]
+
+        for update_time, expected_frames in cases:
+            with self.subTest(update_time=update_time):
+                runtime = TimedOnlineRuntime(update_time)
+                realtime = RealtimeTrackerRuntime(runtime, grace=0, interval=1.0)
+                realtime.initialize(0)
+
+                for frame in range(1, 12):
+                    realtime.update(frame)
+
+                self.assertEqual(runtime.calls, expected_frames)
+
+    def test_initialization_overrun_consumes_grace(self):
+        runtime = TimedOnlineRuntime(update_time=2.0, initialize_time=2.0)
+        realtime = RealtimeTrackerRuntime(runtime, grace=1, interval=1.0)
+
+        realtime.initialize(0)
+        status, _ = realtime.update(1)
+        skipped_status, skipped_time = realtime.update(2)
+
+        self.assertEqual(runtime.calls, [0, 1])
+        self.assertEqual(status, 1)
+        self.assertEqual(skipped_status, 1)
+        self.assertEqual(skipped_time, 0)
 
 class TestStacks(unittest.TestCase):
     """Tests for the stacks module."""
