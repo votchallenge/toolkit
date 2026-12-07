@@ -20,6 +20,27 @@ class Tests(unittest.TestCase):
         overlaps, _ = gather_overlaps(trajectory, groundtruth)
 
         self.assertEqual(np.mean(overlaps), 1)
+
+    def test_longterm_recall_ignores_special_groundtruth(self):
+        from vot.analysis.longterm import compute_tpr_curves
+        from vot.region import Rectangle, Special
+
+        class TestSequence:
+            size = (100, 100)
+
+            def groundtruth(self):
+                return [Rectangle(10, 10, 20, 20), Special(0), Special(1)]
+
+        groundtruth = TestSequence().groundtruth()
+        trajectory = [groundtruth[0], Special(0), Rectangle(10, 10, 20, 20)]
+
+        precision, recall = compute_tpr_curves(
+            trajectory, [1, 1, 1], TestSequence(), [0], bounded=True
+        )
+
+        self.assertEqual(precision, [2 / 3])
+        self.assertEqual(recall, [1])
+
     def test_vos_perfect_masks(self):
         import numpy as np
 

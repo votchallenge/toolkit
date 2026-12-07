@@ -69,10 +69,12 @@ def compute_tpr_curves(trajectory: List[Region], confidence: List[float], sequen
     if ignore_masks is not None:
         assert len(trajectory) == len(ignore_masks), "Trajectory and ignore masks must have the same length"
 
-    overlaps = np.array(calculate_overlaps(trajectory, sequence.groundtruth(), (sequence.size) if bounded else None, ignore=ignore_masks))
+    groundtruth = sequence.groundtruth()
+    overlaps = np.array(calculate_overlaps(trajectory, groundtruth, (sequence.size) if bounded else None, ignore=ignore_masks))
     confidence = np.array(confidence)
 
-    n_visible = len([region for region in sequence.groundtruth() if not is_special(region)])
+    has_groundtruth = np.array([not is_special(region) for region in groundtruth])
+    n_visible = np.sum(has_groundtruth)
 
     precision = len(thresholds) * [float(0)]
     recall = len(thresholds) * [float(0)]
@@ -86,7 +88,7 @@ def compute_tpr_curves(trajectory: List[Region], confidence: List[float], sequen
             recall[i] = 0
         else:
             precision[i] = np.mean(overlaps[subset])
-            recall[i] = np.sum(overlaps[subset]) / n_visible
+            recall[i] = np.sum(overlaps[subset & has_groundtruth]) / n_visible
 
     return precision, recall
 
